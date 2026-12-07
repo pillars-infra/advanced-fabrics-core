@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Resolve repository-owned publication targets
+        id: registry
+        run: bash scripts/registry-targets.sh >> "$GITHUB_OUTPUT"
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
       - name: Validate component standard and release version
         run: python scripts/validate_component_standard.py --release-version "$GITHUB_REF_NAME"
@@ -31,7 +34,7 @@ jobs:
       - name: Push immutable chart
         id: push
         run: |
-          output=$(helm push dist/advanced-fabric-*.tgz oci://ghcr.io/advanced-fabrics/charts)
+          output=$(helm push dist/advanced-fabric-*.tgz oci://${{ steps.registry.outputs.charts }})
           printf '%s\n' "$output"
           digest=$(printf '%s\n' "$output" | awk '$1 == "Digest:" {print $2}')
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -44,7 +47,7 @@ jobs:
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       - name: Sign immutable chart release
         env: {DIGEST: '${{ steps.push.outputs.digest }}'}
-        run: cosign sign --yes "ghcr.io/advanced-fabrics/charts/advanced-fabric@$DIGEST"
+        run: cosign sign --yes "${{ steps.registry.outputs.charts }}/advanced-fabric@$DIGEST"
       - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           path: dist

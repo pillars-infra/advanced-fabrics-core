@@ -3,7 +3,7 @@
   "schemaVersion": "advfab.org/component-standard/v1",
   "component": {
     "name": "advanced-fabric",
-    "repository": "https://github.com/advanced-fabrics/core",
+    "repository": "https://github.com/pillars-infra/advanced-fabrics-core",
     "license": "Apache-2.0",
     "kind": "provider-neutral-network-evidence-controller"
   },
@@ -41,7 +41,7 @@
       {
         "id": "helm-chart",
         "kind": "helm-oci-chart",
-        "reference": "oci://ghcr.io/advanced-fabrics/charts/advanced-fabric:{version}",
+        "reference": "oci://ghcr.io/pillars-infra/charts/advanced-fabric:{version}",
         "source": "charts/re8ch-advanced-fabric/Chart.yaml",
         "signed": "cosign-keyless",
         "provenance": "github-build-provenance",
@@ -50,7 +50,7 @@
       {
         "id": "github-release-assets",
         "kind": "github-release-assets",
-        "reference": "https://github.com/advanced-fabrics/core/releases/tag/v{version}",
+        "reference": "https://github.com/pillars-infra/advanced-fabrics-core/releases/tag/v{version}",
         "source": ".github/workflows/release-chart.yaml",
         "signed": "cosign-blob-bundle",
         "files": [
