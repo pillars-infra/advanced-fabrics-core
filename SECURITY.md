@@ -3,7 +3,7 @@
 ## Report a vulnerability privately
 
 Do not open a public issue for a suspected vulnerability. Use
-[GitHub private vulnerability reporting](https://github.com/advanced-fabrics/core/security/advisories/new)
+[GitHub private vulnerability reporting](https://github.com/pillars-infra/advanced-fabrics-core/security/advisories/new)
 so maintainers can investigate and coordinate a fix without exposing users.
 
 Include, when available:
@@ -72,4 +72,4 @@ Missing, stale, partial, and contradictory evidence must remain distinguishable
 and must not be converted into a healthy value.
 
 The organization-wide policy and disclosure expectations are maintained in
-[`advanced-fabrics/.github`](https://github.com/advanced-fabrics/.github/blob/main/SECURITY.md).
+[`pillars-infra/.github`](https://github.com/pillars-infra/.github/blob/main/SECURITY.md).
