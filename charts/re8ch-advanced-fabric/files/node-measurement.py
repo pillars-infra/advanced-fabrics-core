@@ -564,6 +564,40 @@ def prometheus_escape(value):
     return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
+def path_metric_lines(base, records):
+    """Per-path TCP probe latency and loss, so dashboards can show site-to-site
+    paths instead of one node-level number. Only observed numeric values are
+    exported; target node and planes come from the probe scope."""
+    lines = []
+    rtt = records.get("t_rtt", {})
+    loss = records.get("l_path", {})
+    if rtt.get("state") == "observed" and isinstance(rtt.get("value"), list):
+        lines.extend(["# HELP advanced_fabric_path_rtt_ms TCP conformance probe latency per path.",
+                      "# TYPE advanced_fabric_path_rtt_ms gauge"])
+        for item in rtt["value"]:
+            scope = item.get("scope") or [None, None, None]
+            if len(scope) != 3 or not scope[1]:
+                continue
+            labels = 'source_plane="%s",target_node="%s",target_plane="%s"' % tuple(
+                prometheus_escape(part or "unknown") for part in scope)
+            for quantile, key in (("0.5", "p50Ms"), ("0.95", "p95Ms")):
+                value = item.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                    lines.append('advanced_fabric_path_rtt_ms{%s,%s,quantile="%s"} %s' % (base, labels, quantile, value))
+    if loss.get("state") == "observed" and isinstance(loss.get("value"), list):
+        lines.extend(["# HELP advanced_fabric_path_loss_ratio Conformance probe loss ratio per path.",
+                      "# TYPE advanced_fabric_path_loss_ratio gauge"])
+        for item in loss["value"]:
+            scope = item.get("scope") or [None, None, None]
+            value = item.get("lossRatio")
+            if len(scope) != 3 or not scope[1] or not isinstance(value, (int, float)) or isinstance(value, bool):
+                continue
+            labels = 'source_plane="%s",target_node="%s",target_plane="%s"' % tuple(
+                prometheus_escape(part or "unknown") for part in scope)
+            lines.append('advanced_fabric_path_loss_ratio{%s,%s} %s' % (base, labels, value))
+    return lines
+
+
 def publish_metrics(snapshot):
     """Export only observed numeric facts; missing measurements have no value sample."""
     if not METRICS_DIR:
@@ -593,6 +627,7 @@ def publish_metrics(snapshot):
         if dimension in traffic:
             lines.append('advanced_fabric_observable{%s,symbol="b_rx",dimension="%s",unit="%s"} %s' %
                          (base, dimension, unit, traffic[dimension]))
+    lines.extend(path_metric_lines(base, records))
     requirements = {"Q": ("a_reach", "l_path", "t_rtt", "b_rx"), "K": ("t_state", "t_conv", "t_recover", "delta_ribfib"),
                     "H": ("p_route", "x_nh", "t_persist", "f_switch", "a_osc"),
                     "C": ("u_bgp", "w_bgp", "n_adv", "n_recv", "lambda_flap", "delta_ribfib", "n_path_change"),
