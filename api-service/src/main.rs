@@ -202,6 +202,7 @@ async fn authenticate(State(app): State<Arc<App>>, request: Request, next: Next)
     }
     next.run(request).await
 }
+mod evidence;
 async fn status(State(app): State<Arc<App>>) -> Result<Json<Value>> {
     let current = app.current().await?;
     let health = app.observe("/healthz").await?;
@@ -515,6 +516,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         gate: tokio::sync::Mutex::new(()),
     });
     let protected = Router::new()
+        .route("/v1/traffic/{name}", get(evidence::verify))
         .route("/v1/status", get(status))
         .route("/v1/subjects", get(subjects))
         .route("/v1/snapshots/{kind}/{name}", get(snapshot))
