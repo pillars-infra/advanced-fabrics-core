@@ -22,7 +22,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[a-z0-9][a-z0-9.-]{0,252}$
+          pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?![\s\S])
       responses:
         '200':
           description: Observation only
@@ -188,7 +188,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[a-z0-9][a-z0-9.-]{0,252}$
+          pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?![\s\S])
       - name: serviceNamespace
         in: query
         required: false
@@ -438,7 +438,7 @@ components:
           const: freshness.set
         target:
           type: string
-          pattern: ^[a-z0-9][a-z0-9.-]{0,252}$
+          pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?![\s\S])
           examples:
           - advanced-fabric
         parameters:
