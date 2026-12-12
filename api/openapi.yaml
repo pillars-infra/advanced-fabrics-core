@@ -10,6 +10,38 @@ servers:
 security:
 - bearerAuth: []
 paths:
+  /v1/traffic/{name}:
+    get:
+      operationId: trafficEvidence
+      x-implementation-status: implemented
+      summary: Return scoped policy state and sampled traffic counts for a configured
+        site.
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9.-]{0,252}$
+      responses:
+        '200':
+          description: Observation only
+        '400':
+          description: Invalid name
+        '401':
+          description: Authentication required
+        '403':
+          description: Forbidden
+        '404':
+          description: Not configured
+        '409':
+          description: Stale binding
+        '422':
+          description: Invalid state
+        '502':
+          description: Invalid response
+        '503':
+          description: Unavailable
   /v1/status:
     get:
       summary: Get status
