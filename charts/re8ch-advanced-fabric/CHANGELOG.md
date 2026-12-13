@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.19
+
+- Read Cilium and Hubble metrics on loopback ports 9962 and 9965 in the existing
+  host collector. Keep only allowlisted per-node totals. Missing sources report
+  zero availability and omit counters. Check observation age separately.
+
 ## 1.0.0-rc.16
 
 - Extend the existing observation API with exact namespaced Service snapshots

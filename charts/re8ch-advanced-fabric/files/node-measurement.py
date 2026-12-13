@@ -3,7 +3,9 @@
 
 import datetime
 import hashlib
+import http.client
 import json
+import math
 import os
 import re
 import ssl
@@ -564,6 +566,68 @@ def prometheus_escape(value):
     return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
+# Only aggregate these native families. Do not replicate per-flow labels or
+# confuse a forwarded-flow window with a direct drop observation.
+DATAPATH_SOURCES = {
+    "cilium": (9962, {"cilium_drop_count_total", "cilium_forward_count_total",
+                      "cilium_endpoint_regenerations_total", "cilium_errors_warnings_total",
+                      "cilium_endpoint_state", "cilium_controllers_failing"}),
+    "hubble": (9965, {"hubble_drop_total", "hubble_flows_processed_total",
+                      "hubble_lost_events_total"}),
+}
+
+
+def local_datapath_totals(source):
+    port, families = DATAPATH_SOURCES[source]
+    # No redirects, discovery, proxy environment or cluster credentials.
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
+    limit = 4 * 1024 * 1024
+    try:
+        conn.request("GET", "/metrics")
+        response = conn.getresponse()
+        if response.status != 200:
+            return {}
+        raw = response.read(limit + 1)
+        if len(raw) > limit:
+            return {}
+        totals = {}
+        for line in raw.decode().splitlines():
+            if line.partition("{")[0].split(" ", 1)[0] not in families:
+                continue
+            sample = re.fullmatch(r"([a-z_]+)(?:\{.*\})?\s+([^\s]+)", line)
+            if not sample:
+                return {}
+            name, value = sample.groups()
+            count = float(value)
+            if not math.isfinite(count) or count < 0:
+                return {}
+            totals[name] = totals.get(name, 0) + count
+            if not math.isfinite(totals[name]):
+                return {}
+        return totals
+    except (OSError, http.client.HTTPException, ValueError):
+        return {}
+    finally:
+        conn.close()
+
+
+def datapath_metrics():
+    lines = ["# TYPE advanced_fabric_datapath_up gauge",
+             "# TYPE advanced_fabric_datapath_observed_timestamp_seconds gauge"]
+    for source in DATAPATH_SOURCES:
+        totals = local_datapath_totals(source)
+        labels = 'node="%s",source="%s"' % (prometheus_escape(NODE), source)
+        lines.append("advanced_fabric_datapath_up{%s} %d" % (labels, bool(totals)))
+        if totals:
+            lines.append("advanced_fabric_datapath_observed_timestamp_seconds{%s} %d" %
+                         (labels, time.time()))
+        for name, value in sorted(totals.items()):
+            kind = "counter" if name.endswith("_total") else "gauge"
+            lines.append("# TYPE advanced_fabric_%s %s" % (name, kind))
+            lines.append("advanced_fabric_%s{%s} %s" % (name, labels, value))
+    return lines
+
+
 def publish_metrics(snapshot):
     """Export only observed numeric facts; missing measurements have no value sample."""
     if not METRICS_DIR:
@@ -607,6 +671,7 @@ def publish_metrics(snapshot):
     lines.extend(["# HELP advanced_fabric_tracking_ready Whether all 31 catalog measurements are valid for tracking.",
                   "# TYPE advanced_fabric_tracking_ready gauge",
                   'advanced_fabric_tracking_ready{%s} %d' % (base, 1 if snapshot.get("trackingReady") else 0)])
+    lines.extend(datapath_metrics())
     temporary = os.path.join(METRICS_DIR, ".advanced_fabric_measurement.prom.tmp")
     target = os.path.join(METRICS_DIR, "advanced_fabric_measurement.prom")
     with open(temporary, "w", encoding="utf-8") as stream:
