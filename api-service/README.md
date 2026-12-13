@@ -101,3 +101,28 @@ ConfigMap. Each data key is a lowercase SHA-256 flow ID. Its JSON string has
 seconds old. Controller resolution and a test flow outcome do not establish
 dataplane enforcement. This API does not deploy the probe or inspect shared
 traffic. Require independent consumer and enforcement evidence for acceptance.
+
+#### Trusted probe receipt ingestion
+
+Run `fabric-api ingest-hotcheck-receipt` as a one-shot process attached to the
+trusted synthetic probe. Send one JSON object with the nine fields above to
+standard input and close the stream. The probe must supply a unique flow ID and
+its own observed outcome. The process does not open an HTTP listener, generate
+traffic, collect packets or inspect site-level samples.
+
+Use the same reviewed namespace, instance, Kubernetes TLS settings and
+`PRODUCT_HOTCHECK_BINDING` as the reader. Set `PRODUCT_HOTCHECK_RECEIPT_UID`
+to the pre-created ConfigMap UID and `PRODUCT_READ_ONLY=false` only on this
+writer. Omit both HTTP bearer file settings. Mount a **separate** service
+identity with get on the exact run TrafficPolicy and get/patch on the exact run
+ConfigMap. Never let an API caller submit events directly or use the writer
+identity.
+
+The writer accepts up to 2048 bytes, rejects unrecognized fields, and checks
+the current policy, subject, run, node digest, generation and freshness. It
+uses a resourceVersion precondition, accepts at most 64 distinct flows per
+run and refuses conflicting replays. After persistence it re-reads the receipt
+and current policy. An error after a patch may leave a stored entry. Retry the
+same event within the freshness window to recover its projected receipt.
+A stale policy generation cannot be used as current evidence. The trusted
+producer owns the factual observation and remains a deployment dependency.

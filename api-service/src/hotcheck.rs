@@ -1,5 +1,7 @@
 //! One process, one issued identity, one pre-installed run. Never read site flows.
 use super::*;
+mod producer;
+pub(super) use producer::ingest;
 
 pub(super) struct Grant {
     subject: String,
@@ -112,6 +114,14 @@ impl Grant {
         }
         let raw = obj["data"][id].as_str().ok_or(fail(404, "no owned flow"))?;
         let r: Value = serde_json::from_str(raw).map_err(|_| fail(409, "invalid flow receipt"))?;
+        self.validate_flow(&r, policy, id, clock)?;
+        Ok(
+            json!({"flowID":id,"run":self.run,"generation":r["generation"],"profile":r["profile"],
+            "observedAt":r["observedAt"],"outcome":r["outcome"],"source":"independent_probe","enforcement":"not_inferred"}),
+        )
+    }
+
+    fn validate_flow(&self, r: &Value, policy: &Value, id: &str, clock: u64) -> Result<()> {
         let ts = r["observedAt"]
             .as_u64()
             .ok_or(fail(409, "missing timestamp"))?;
@@ -129,10 +139,7 @@ impl Grant {
         {
             return Err(fail(409, "stale or unrelated flow"));
         }
-        Ok(
-            json!({"flowID":id,"run":self.run,"generation":r["generation"],"profile":r["profile"],
-            "observedAt":ts,"outcome":r["outcome"],"source":"independent_probe","enforcement":"not_inferred"}),
-        )
+        Ok(())
     }
 }
 
