@@ -7,7 +7,10 @@
     "GET /v1/snapshots/{kind}/{name}",
     "POST /v1/plans",
     "POST /v1/operations",
-    "GET /v1/operations/{id}"
+    "GET /v1/operations/{id}",
+    "GET /v1/hotcheck/policy",
+    "POST /v1/hotcheck/policy",
+    "GET /v1/hotcheck/flows/{id}"
   ],
   "implementedOperations": [
     "GET /v1/status",
@@ -17,7 +20,10 @@
     "GET /v1/snapshots/{kind}/{name}",
     "POST /v1/plans",
     "POST /v1/operations",
-    "GET /v1/operations/{id}"
+    "GET /v1/operations/{id}",
+    "GET /v1/hotcheck/policy",
+    "POST /v1/hotcheck/policy",
+    "GET /v1/hotcheck/flows/{id}"
   ],
   "businessLifecycleCoverage": [
     "status",
@@ -32,7 +38,7 @@
   ],
   "generativeContractTests": "not yet run for this product; do not infer from unit tests or PublicEdge QA",
   "keployProductTLSReplay": "not verified; isolated plaintext toolchain proof is separate",
-  "controllerConsumptionObserver": "not implemented; observed revision/state null, verification not_run",
-  "callerAuthorization": "single-tenant operator bearer token only; no reader/operator split, OIDC or per-caller RBAC",
+  "controllerConsumptionObserver": "Dedicated HOT-CHECK checks single-pod policy resolution and independent probe receipts. Dataplane enforcement remains unverified.",
+  "callerAuthorization": "Operator or dedicated single-subject HOT-CHECK deployment with mutually exclusive routes. No OIDC delegation.",
   "browserAcceptance": "real profiles docs/schema/unauthorized401 and synthetic profiles authenticated status200; no browser mutation or fuzz"
 }

@@ -57,3 +57,47 @@ per-caller roles are not implemented. The server ServiceAccount restrictions are
 a separate Kubernetes adapter boundary, not product-caller role authorization.
 Deploy separate fixed owner scopes rather than claiming this process supplies
 multi-tenant access control.
+
+### Dedicated HOT-CHECK mode
+
+Run a separate instance per test subject and run. Give it an independent
+`PRODUCT_HOTCHECK_TOKEN_FILE`, omit `PRODUCT_API_TOKEN_FILE`, and explicitly set
+`PRODUCT_READ_ONLY`. The ordinary API routes are unavailable in this mode.
+Use the existing TLS and service identity settings. The trusted installer sets
+`PRODUCT_HOTCHECK_BINDING` as JSON with these fields:
+
+- `subject` identifies the test principal. Its dedicated namespace is
+  `advfab-check-<subject>` in `PRODUCT_NAMESPACE`.
+- `run` is a unique DNS label beginning with `probe-`. Use it for the names
+  of the test Pod, TrafficPolicy and probe receipt ConfigMap.
+- `nodeDigest` is lowercase SHA-256 of the authorized node name.
+  `policyUID` pins the pre-provisioned TrafficPolicy.
+- `issued` and `expires` are Unix seconds with at most 900 seconds between them.
+
+The installer must enforce namespace exclusivity, immutable test labels and
+independent cleanup. Permit only the authorized single-use probe workload in
+that namespace. Label all three resources with `advfab.org/subject` and
+`advfab.org/hotcheck` set to the bound subject and run respectively. Configure
+the policy with exactly those two matchLabels, destination class `cluster` and
+initial profile `balanced`. The API service identity only needs named get on
+that policy and ConfigMap, plus named patch on the policy in write mode. Never
+grant the API identity write access to evidence or an operator credential.
+
+Read `GET /v1/hotcheck/policy` for the ETag after the controller has resolved
+the expected probe alone. Preview `POST /v1/hotcheck/policy` with `If-Match`,
+`profile` and `dryRun=true`. Submit the same profile and ETag with
+`dryRun=false` and the preview's `approval` digest. Both requests use server
+dry-run. Commit uses UID and resourceVersion preconditions and an audit
+annotation. Read back after resolution and repeat to restore `balanced`
+before expiry. The installer must stop the probe and remove its policy even
+on timeout or failure. Expiry denies further API calls and cannot itself
+restore cluster resources.
+
+A separate trusted producer records only synthetic probe flows in the named
+ConfigMap. Each data key is a lowercase SHA-256 flow ID. Its JSON string has
+`flowID`, `subject`, `run`, `policyUID`, `generation`, `profile`, `nodeDigest`,
+`observedAt` (Unix seconds) and `outcome` (delivered or dropped).
+`GET /v1/hotcheck/flows/{id}` only returns a matching receipt at most 60
+seconds old. Controller resolution and a test flow outcome do not establish
+dataplane enforcement. This API does not deploy the probe or inspect shared
+traffic. Require independent consumer and enforcement evidence for acceptance.
