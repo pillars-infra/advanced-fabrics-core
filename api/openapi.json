@@ -3,7 +3,7 @@
   "info": {
     "title": "Pillars Fabric Product API",
     "version": "0.1.0-candidate",
-    "description": "Independent product API with explicit read-only access to existing guarded fabrics. No route writes. API ACK is separate from controller consumption and consumer verification."
+    "description": "Independent product API with explicit read-only access to existing guarded fabrics. Dedicated HOT-CHECK instances expose only the isolated policy and flow paths. API ACK is separate from controller consumption and consumer verification."
   },
   "servers": [
     {
@@ -1127,6 +1127,240 @@
           }
         ]
       }
+    },
+    "/v1/hotcheck/policy": {
+      "get": {
+        "summary": "Read dedicated single-node probe policy",
+        "operationId": "read_hotcheck_policy",
+        "x-implementation-status": "implemented",
+        "responses": {
+          "200": {
+            "description": "Dedicated HOT-CHECK result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "run": {
+                      "type": "string"
+                    },
+                    "generation": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "profile": {
+                      "type": "string",
+                      "enum": [
+                        "balanced",
+                        "fastest"
+                      ]
+                    },
+                    "readOnly": {
+                      "type": "boolean"
+                    },
+                    "expires": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "generation",
+                    "profile",
+                    "readOnly",
+                    "expires"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unavailable binding, stale target or rejected request"
+          }
+        }
+      },
+      "post": {
+        "summary": "Preview or apply a bounded test policy transition",
+        "operationId": "change_hotcheck_policy",
+        "x-implementation-status": "implemented",
+        "responses": {
+          "200": {
+            "description": "Dedicated HOT-CHECK result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "run": {
+                      "type": "string"
+                    },
+                    "approval": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "dryRun": {
+                      "type": "boolean"
+                    },
+                    "verification": {
+                      "type": "string",
+                      "enum": [
+                        "not_run"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "approval",
+                    "dryRun",
+                    "verification"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unavailable binding, stale target or rejected request"
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "balanced",
+                      "fastest"
+                    ]
+                  },
+                  "dryRun": {
+                    "type": "boolean"
+                  },
+                  "approval": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "profile",
+                  "dryRun"
+                ],
+                "description": "Preview with dryRun true, then resubmit with dryRun false, the same revision and the returned approval."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/hotcheck/flows/{id}": {
+      "get": {
+        "summary": "Read one dedicated probe receipt by flow identifier",
+        "operationId": "read_hotcheck_flow",
+        "x-implementation-status": "implemented",
+        "responses": {
+          "200": {
+            "description": "Dedicated HOT-CHECK result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "flowID": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "run": {
+                      "type": "string"
+                    },
+                    "generation": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "profile": {
+                      "type": "string",
+                      "enum": [
+                        "balanced",
+                        "fastest"
+                      ]
+                    },
+                    "observedAt": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "delivered",
+                        "dropped"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "independent_probe"
+                      ]
+                    },
+                    "enforcement": {
+                      "type": "string",
+                      "enum": [
+                        "not_inferred"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "flowID",
+                    "run",
+                    "generation",
+                    "profile",
+                    "observedAt",
+                    "outcome",
+                    "source",
+                    "enforcement"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unavailable binding, stale target or rejected request"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1359,7 +1593,7 @@
           },
           "expiresAt": {
             "type": "integer",
-            "description": "Unix epoch seconds; default 120-second preview TTL, configurable 1\u2013300 seconds."
+            "description": "Unix epoch seconds; default 120-second preview TTL, configurable 1–300 seconds."
           }
         }
       },

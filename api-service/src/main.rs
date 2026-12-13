@@ -1,3 +1,4 @@
+mod hotcheck;
 #[path = "../../delivery/kube_tls.rs"]
 mod kube_tls;
 #[path = "../../delivery/tls.rs"]
@@ -39,6 +40,7 @@ struct App {
     namespace: String,
     service: String,
     read_only: bool,
+    hotcheck: Option<hotcheck::Grant>,
     plans: Mutex<HashMap<String, Value>>,
     plan_cache_bytes: usize,
     plan_ttl_seconds: u64,
@@ -490,11 +492,27 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     {
         return Err("invalid fixed service configuration".into());
     }
+    let hotcheck = match env::var("PRODUCT_HOTCHECK_BINDING") {
+        Ok(raw) => Some(hotcheck::Grant::parse(&raw, &namespace, now())?),
+        Err(env::VarError::NotPresent) => None,
+        Err(_) => return Err("invalid hotcheck binding".into()),
+    };
+    let auth_file = if hotcheck.is_some() {
+        if env::var_os("PRODUCT_API_TOKEN_FILE").is_some()
+            || env::var_os("PRODUCT_READ_ONLY").is_none()
+        {
+            return Err("dedicated hotcheck identity and explicit access mode required".into());
+        }
+        need("PRODUCT_HOTCHECK_TOKEN_FILE")?
+    } else {
+        need("PRODUCT_API_TOKEN_FILE")?
+    };
     let app = Arc::new(App {
         client,
         kube: kube.trim_end_matches('/').into(),
         sa_file: need("PRODUCT_SA_TOKEN_FILE")?,
-        auth_file: need("PRODUCT_API_TOKEN_FILE")?,
+        auth_file,
+        hotcheck,
         instance,
         namespace,
         service,
@@ -514,16 +532,25 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             .clamp(1, 300),
         gate: tokio::sync::Mutex::new(()),
     });
-    let protected = Router::new()
-        .route("/v1/status", get(status))
-        .route("/v1/subjects", get(subjects))
-        .route("/v1/snapshots/{kind}/{name}", get(snapshot))
-        .route("/v1/relationships", get(relationships))
-        .route("/v1/episodes", get(episodes))
-        .route("/v1/plans", post(plan))
-        .route("/v1/operations", post(execute))
-        .route("/v1/operations/{id}", get(operation))
-        .route_layer(middleware::from_fn_with_state(app.clone(), authenticate));
+    let protected = if app.hotcheck.is_some() {
+        Router::new()
+            .route(
+                "/v1/hotcheck/policy",
+                get(hotcheck::read).post(hotcheck::change),
+            )
+            .route("/v1/hotcheck/flows/{id}", get(hotcheck::flow))
+    } else {
+        Router::new()
+            .route("/v1/status", get(status))
+            .route("/v1/subjects", get(subjects))
+            .route("/v1/snapshots/{kind}/{name}", get(snapshot))
+            .route("/v1/relationships", get(relationships))
+            .route("/v1/episodes", get(episodes))
+            .route("/v1/plans", post(plan))
+            .route("/v1/operations", post(execute))
+            .route("/v1/operations/{id}", get(operation))
+    }
+    .route_layer(middleware::from_fn_with_state(app.clone(), authenticate));
     let router = Router::new()
         .merge(protected)
         .route("/openapi.json", get(openapi))
