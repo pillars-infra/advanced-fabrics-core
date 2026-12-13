@@ -497,7 +497,22 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         Err(env::VarError::NotPresent) => None,
         Err(_) => return Err("invalid hotcheck binding".into()),
     };
-    let auth_file = if hotcheck.is_some() {
+    let ingest = match env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [command] if command == "ingest-hotcheck-receipt" => true,
+        _ => return Err("unexpected fabric-api command".into()),
+    };
+    let auth_file = if ingest {
+        if hotcheck.is_none()
+            || env::var("PRODUCT_READ_ONLY").as_deref() != Ok("false")
+            || env::var_os("PRODUCT_API_TOKEN_FILE").is_some()
+            || env::var_os("PRODUCT_HOTCHECK_TOKEN_FILE").is_some()
+        {
+            return Err("dedicated probe writer binding required".into());
+        }
+        // The one-shot writer never starts an HTTP listener.
+        String::new()
+    } else if hotcheck.is_some() {
         if env::var_os("PRODUCT_API_TOKEN_FILE").is_some()
             || env::var_os("PRODUCT_READ_ONLY").is_none()
         {
@@ -532,6 +547,12 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             .clamp(1, 300),
         gate: tokio::sync::Mutex::new(()),
     });
+    if ingest {
+        let uid = need("PRODUCT_HOTCHECK_RECEIPT_UID")?;
+        let result = hotcheck::ingest(&app, &uid).await.map_err(|err| err.1)?;
+        println!("{result}");
+        return Ok(());
+    }
     let protected = if app.hotcheck.is_some() {
         Router::new()
             .route(

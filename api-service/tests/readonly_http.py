@@ -41,7 +41,9 @@ def main():
                   status=dict(observedGeneration=1, profile='balanced', resolvedPods=[{'pod':'probe-test','node':'synthetic'}]))
     flow_id = hashlib.sha256(b'owned-test').hexdigest()
     flow = dict(binding, flowID=flow_id, generation=2, profile='fastest', observedAt=stamp, outcome='delivered')
-    receipts = dict(metadata=meta, data={flow_id:json.dumps(flow)})
+    del flow['issued'], flow['expires']
+    receipts = dict(metadata=dict(meta, uid='test-store', resourceVersion='1'), data={})
+    receipt_path = '/api/v1/namespaces/advfab-check-fixture/configmaps/probe-test'
     policy_path = '/apis/networking.advfab.org/v1alpha1/namespaces/advfab-check-fixture/trafficpolicies/probe-test'
     mutations = []
     class Adapter(http.server.BaseHTTPRequestHandler):
@@ -50,12 +52,22 @@ def main():
             calls.append('GET')
             value = instance if '/advancedfabrics/' in self.path else {'ready': True, 'subjects': []}
             if self.path == policy_path: value = policy
-            if self.path == '/api/v1/namespaces/advfab-check-fixture/configmaps/probe-test': value = receipts
+            if self.path == receipt_path: value = receipts
             self.respond(value)
         def respond(self, value):
             body = json.dumps(value).encode()
             self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
         def do_PATCH(self):
+            if self.path == receipt_path:
+                assert self.headers['Authorization'] == 'Bearer synthetic-producer'
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                assert set(body) == {'metadata','data'} and set(body['data']) == {flow_id}
+                assert body['metadata'] == {'uid':'test-store','resourceVersion':'1'}
+                assert json.loads(body['data'][flow_id]) == flow
+                receipts['data'].update(body['data'])
+                receipts['metadata']['resourceVersion'] = '2'
+                self.respond(receipts)
+                return
             if self.path not in [policy_path, policy_path+'?dryRun=All']:
                 calls.append('PATCH'); self.send_error(403); return
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
@@ -83,6 +95,7 @@ def main():
         (root/'token').write_text(token); (root/'sa').write_text('synthetic-service-identity')
         dedicated_token = secrets.token_urlsafe(48)
         (root/'dedicated').write_text(dedicated_token)
+        (root/'producer').write_text('synthetic-producer')
         for f in root.iterdir(): f.chmod(0o600)
         adapter = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Adapter)
         server_tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); server_tls.minimum_version = ssl.TLSVersion.TLSv1_3
@@ -110,6 +123,20 @@ def main():
                     for key in env:
                         if key.startswith('PRODUCT_'): command += ['-e', key]
                     command += [a.docker_image, '/fabric-api']
+                def ingest(event, writer_uid='test-store'):
+                    writer = dict(env, PRODUCT_SA_TOKEN_FILE=mount+'/producer', PRODUCT_HOTCHECK_RECEIPT_UID=writer_uid)
+                    for key in ['PRODUCT_HOTCHECK_TOKEN_FILE','PRODUCT_TLS_CERT_FILE','PRODUCT_TLS_KEY_FILE']:
+                        writer.pop(key, None)
+                    cmd = [str(Path(a.binary).resolve())]
+                    if a.docker_image:
+                        cmd = ['docker','run','-i','--rm','--pull=never','-v',f'{root}:/fixture:ro',
+                               '-v',f'{Path(a.binary).resolve()}:/fabric-api:ro']
+                        for key in writer:
+                            if key.startswith('PRODUCT_'): cmd += ['-e',key]
+                        cmd += [a.docker_image,'/fabric-api']
+                    return subprocess.run(cmd+['ingest-hotcheck-receipt'], env=writer, input=json.dumps(event),
+                                          capture_output=True, text=True, timeout=15)
+
                 with (root/'process.log').open('wb') as log:
                     proc = subprocess.Popen(command, env=env, stdout=log, stderr=log)
                     revision = None
@@ -156,6 +183,19 @@ def main():
                                 body.update(dryRun=False, approval=preview['approval'])
                                 assert request(endpoint, body, match=match)[0] == 200
                                 assert request(endpoint, body, match=match)[0] == 412
+                                if profile == 'fastest':
+                                    assert request('/v1/hotcheck/flows/'+flow_id)[0] == 404
+                                    assert ingest(dict(flow,subject='other')).returncode != 0
+                                    assert ingest(flow,'other').returncode != 0
+                                    assert not receipts['data']
+                                    for expected in ['recorded','unchanged']:
+                                        result = ingest(flow)
+                                        assert result.returncode == 0, result.stderr
+                                        projected = json.loads(result.stdout)
+                                        assert projected['result'] == expected
+                                        assert projected['receipt']['enforcement'] == 'not_inferred'
+                                    assert ingest(dict(flow,outcome='dropped')).returncode != 0
+                                    assert receipts['metadata']['resourceVersion'] == '2'
                                 receipt = request('/v1/hotcheck/flows/'+flow_id)
                                 if profile == 'fastest':
                                     assert receipt[0] == 200 and receipt[1]['outcome'] == 'delivered'
