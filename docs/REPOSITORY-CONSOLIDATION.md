@@ -46,13 +46,14 @@ isolation currently provides.
 | `docs` | Published documentation and normative specifications | Current docs, AFEPs/specification pages, and the small project website |
 | `community` | Roadmap, governance, maintainers, and project-level issues | Existing community process and public planning |
 | `.github` | Organization-wide health files and reusable workflows | Existing templates and policies only |
-| `product-prd` (private) | Reviewed product requirements and decisions | Remains private and separate |
-| `product-assets` (private) | Licensed source artwork and immutable asset references | Remains private and separate |
+| `pillars-infra/product-prd` (private, shared) | Reviewed product requirements and decisions | `products/advanced-fabrics/`; the former `advanced-fabrics-product-prd` was merged there and archived (2026-12-14) |
+| `pillars-infra/product-assets` (private, shared) | Licensed source artwork and immutable asset references | `products/advanced-fabrics/`; the former `advanced-fabrics-product-assets` was merged there and archived (2026-12-14) |
 
 `headlamp-advanced-fabric` remains separate because it has a distinct
 TypeScript toolchain, browser/UI security surface, release cadence, and install
-lifecycle. The two private repositories remain separate because their access
-and licensing boundaries differ from public implementation source.
+lifecycle. The two private repositories remain separate from public implementation source
+because their access and licensing boundaries differ. They are shared by all
+pillars-infra products rather than kept per product.
 
 ## Migration map
 
