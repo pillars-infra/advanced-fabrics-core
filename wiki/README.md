@@ -7,4 +7,4 @@ push to `main`, so edit pages here through a pull request; direct Wiki edits are
 overwritten by the next sync. `advfab.org/handbook/` is rebuilt from the Wiki.
 
 File names are page names (`Home.md`, `_Sidebar.md`, `Page-name.md`). Link
-between pages by page name, for example `[Install](Installation-and-configuration)`.
+between pages by page name, for example `[Home](Home)`.
