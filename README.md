@@ -2,6 +2,8 @@
 
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/advanced-fabric)](https://artifacthub.io/packages/search?repo=advanced-fabric)
 
+**[Website](https://advfab.org)** · [Docs](https://advfab.org/handbook/) · [Wiki](https://github.com/pillars-infra/advanced-fabrics-core/wiki) · [Discussions](https://github.com/pillars-infra/advanced-fabrics-core/discussions) · [Releases](https://github.com/pillars-infra/advanced-fabrics-core/releases)
+
 AdvFab is an observe-first, provider-neutral network evidence controller for
 Kubernetes. It turns Linux, Cilium, FRR, DNS, Gateway API, and declared topology
 facts into versioned observation resources without making missing evidence look
@@ -99,8 +101,10 @@ See the [component standard](docs/COMPONENT-STANDARD.md),
 
 ## Documentation
 
-- [Core Wiki](https://github.com/advanced-fabrics/core/wiki) — concepts,
-  operator navigation, and project layout
+- [Core Wiki](https://github.com/pillars-infra/advanced-fabrics-core/wiki)
+  ([advfab.org/handbook](https://advfab.org/handbook/)) — concepts, operator
+  navigation, and project layout. Pages are reviewed in [`wiki/`](wiki/) and
+  mirrored on merge.
 - [Component contract](docs/component-contract.md) — producer/consumer boundary
 - [Measurement catalog](docs/osi-measurement-catalog.yaml) — symbols, units,
   scopes, windows, and uncertainty
