@@ -1,5 +1,7 @@
 # Advanced Fabrics Core
 
+**English** · [简体中文](README.zh-CN.md)
+
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/advanced-fabric)](https://artifacthub.io/packages/search?repo=advanced-fabric)
 
 **[Website](https://advfab.org)** · [Docs](https://advfab.org/handbook/) · [Wiki](https://github.com/pillars-infra/advanced-fabrics-core/wiki) · [Discussions](https://github.com/pillars-infra/advanced-fabrics-core/discussions) · [Releases](https://github.com/pillars-infra/advanced-fabrics-core/releases)
