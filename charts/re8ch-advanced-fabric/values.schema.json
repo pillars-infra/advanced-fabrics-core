@@ -272,6 +272,16 @@
             }
           }
         },
+        "liveEvents": {
+          "type":"object", "additionalProperties":false,
+          "properties":{
+            "enabled":{"type":"boolean"},
+            "cluster":{"type":"string","pattern":"^[a-zA-Z0-9._-]{0,128}$"},
+            "otlpLogs":{"type":"string","pattern":"^(https://[^@ ]+)?$"},
+            "vmImport":{"type":"string","pattern":"^(https://[^@ ]+)?$"},
+            "tokenSecret":{"type":"string"}
+          }
+        },
         "nodeMeasurement": {"type": "object", "properties": {"enabled": {"type": "boolean"}}},
         "networkQuality": {
           "type": "object",
