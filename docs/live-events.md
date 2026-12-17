@@ -18,8 +18,11 @@ Use separate OTLP_TOKEN and VM_TOKEN bearer credentials supplied by the
 installation. Standard output contains live JSON lines including endpoint
 metadata and must stay inside the customer's observation boundary.
 
-The VM series reports events per batch by kind, including explicit loss
-notifications. Use logs for individual events. Batches flush at 512 events
+Use pillars_network_events_total per cluster, node and kind for cumulative
+counts. A loss notification contributes the number of lost events. The
+process counter resets on restart. Run a single writer per label set. The
+pillars_network_batch_events gauge describes one batch only. Neither series
+counts unique packets across observation points. Use logs for individual events. Batches flush at 512 events
 or 200 ms. A full queue blocks input. Transport errors retry twice and can
 duplicate records. A failed batch is reported on stderr and causes a nonzero
 exit at EOF. There is no persistent spool or guarantee of lossless collection.

@@ -162,7 +162,7 @@ def event(record, cluster):
     return {k: v for k, v in result.items() if v is not None}
 
 
-def payloads(events):
+def payloads(events, totals, node):
     logs, counts = [], collections.Counter()
     for e in events:
         cluster = e["cluster"]
@@ -194,9 +194,16 @@ def payloads(events):
     logs = {
         "resourceLogs": [{"resource": resource, "scopeLogs": [{"logRecords": logs}]}]
     }
+    totals.update(counts)
+    labels = f'cluster="{cluster}",node="{node}"'
     metrics = "".join(
-        f'pillars_network_batch_events{{cluster="{cluster}",kind="{k}"}} {v}\n'
+        f'pillars_network_batch_events{{{labels},kind="{k}"}} {v}\n'
         for k, v in counts.items()
+    )
+    # Cumulative series survive coincident sample timestamps and missed batches.
+    metrics += "".join(
+        f'pillars_network_events_total{{{labels},kind="{k}"}} {v}\n'
+        for k, v in totals.items()
     )
     return json.dumps(logs).encode(), metrics.encode()
 
@@ -278,6 +285,11 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", args.cluster):
         parser.error("invalid cluster")
+    if args.cilium_monitor_node is not None and not re.fullmatch(
+        r"[a-zA-Z0-9._-]{1,253}", args.cilium_monitor_node
+    ):
+        parser.error("invalid monitor node")
+    totals = collections.Counter()
     failed = 0
     for batch in batches(sys.stdin, args):
         events = []
@@ -290,7 +302,7 @@ def main():
             events.append(item)
         if not events:
             continue
-        logs, metrics = payloads(events)
+        logs, metrics = payloads(events, totals, args.cilium_monitor_node or "")
         for url, data, mime, env in (
             (args.otlp_logs, logs, "application/json", "OTLP_TOKEN"),
             (args.vm_import, metrics, "text/plain", "VM_TOKEN"),

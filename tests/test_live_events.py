@@ -155,3 +155,26 @@ def test_monitor_continuous_stream_and_loss():
     assert len(items) == 514
     assert items[0]["count"] == 12 and items[0]["cpu"] == 7
     assert all(i["notification"] == "drop" and "src" not in i for i in items[1:])
+
+
+def test_cumulative_counts_survive_batch_boundaries():
+    from collections import Counter
+    import runpy
+
+    payloads = runpy.run_path(
+        str(Path(__file__).parents[1] / "scripts/live_events.py")
+    )["payloads"]
+
+    counts = Counter()
+    packet = {"cluster": "site", "kind": "packet"}
+    lost = {"cluster": "site", "kind": "loss", "count": 3}
+    payloads([packet] * 512 + [lost], counts, "node-7")
+    _, metrics = payloads([packet], counts, "node-7")
+    assert (
+        b'pillars_network_events_total{cluster="site",node="node-7",kind="packet"} 513'
+        in metrics
+    )
+    assert (
+        b'pillars_network_events_total{cluster="site",node="node-7",kind="loss"} 3'
+        in metrics
+    )
