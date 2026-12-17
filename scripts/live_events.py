@@ -2,6 +2,7 @@
 
 import argparse
 import collections
+import ipaddress
 import json
 import os
 import queue
@@ -11,6 +12,62 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+
+
+def monitor_event(line, cluster, node, received):
+    base = dict(
+        cluster=cluster,
+        node=node,
+        observer="cilium-monitor",
+        receivedUnixNano=str(received),
+    )
+    loss = re.fullmatch(r"CPU (\d+): Lost (\d+) events", line.strip())
+    if loss:
+        return dict(base, kind="loss", cpu=int(loss[1]), count=int(loss[2]))
+    record = json.loads(line)
+    if not isinstance(record, dict) or record.get("type") not in ("trace", "drop"):
+        raise ValueError("expected a monitor trace or drop")
+    length = record.get("bytes")
+    if type(length) is not int or length < 0:
+        raise ValueError("invalid packet length")
+    out = dict(base, kind="packet", notification=record["type"], length=length)
+    for key in (
+        "observationPoint",
+        "reason",
+        "state",
+        "srcLabel",
+        "dstLabel",
+        "dstID",
+        "source",
+        "mark",
+        "ifindex",
+        "Ifindex",
+    ):
+        value = record.get(key)
+        if isinstance(value, (str, int)):
+            out["interface" if key.lower() == "ifindex" else key] = value
+    # Cilium may omit summary on truncated notifications. Do not infer missing fields.
+    summary = record.get("summary") or {}
+    if not isinstance(summary, dict):
+        raise ValueError("invalid monitor summary")
+    for key in ("src", "dst"):
+        address = summary.get("l3", {}).get(key)
+        if address:
+            out[key] = str(ipaddress.ip_address(address))
+        port = summary.get("l4", {}).get(key)
+        if port is not None and str(port).isdigit() and 0 <= int(port) <= 65535:
+            out[key + "Port"] = int(port)
+    for proto in ("tcp", "udp", "sctp", "icmpv4", "icmpv6"):
+        if summary.get(proto):
+            out["protocol"] = proto.upper()
+            break
+    if isinstance(summary.get("tcp"), str):
+        flags = re.findall(
+            r"\b(FIN|SYN|RST|PSH|ACK|URG|ECE|CWR|NS)=(true|false)\b", summary["tcp"]
+        )
+        if flags:
+            out["tcpFlags"] = {k: v == "true" for k, v in flags}
+    return out
 
 
 def event(record, cluster):
@@ -111,7 +168,7 @@ def payloads(events):
         cluster = e["cluster"]
         logs.append(
             {
-                "observedTimeUnixNano": str(time.time_ns()),
+                "observedTimeUnixNano": e.get("receivedUnixNano", str(time.time_ns())),
                 "attributes": [
                     {"key": "pillars." + key, "value": {"stringValue": str(e[key])}}
                     for key in (
@@ -120,6 +177,9 @@ def payloads(events):
                         "protocol",
                         "uuid",
                         "node_name",
+                        "node",
+                        "notification",
+                        "observationPoint",
                         "trace_observation_point",
                     )
                     if key in e
@@ -165,13 +225,25 @@ def post(url, body, mime, token_env):
                 raise ValueError("collector rejected records")
 
 
-def batches(stream):
+def batches(stream, args):
     pending = queue.Queue(maxsize=1024)
 
     def read():
         try:
             for line in stream:
-                pending.put(line)
+                received = time.time_ns()
+                try:
+                    if args.cilium_monitor_node:
+                        item = monitor_event(
+                            line, args.cluster, args.cilium_monitor_node, received
+                        )
+                    else:
+                        item = event(json.loads(line), args.cluster)
+                except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+                    item = False
+                pending.put(item)
+        except (OSError, UnicodeError):
+            pending.put(False)
         finally:
             pending.put(None)
 
@@ -197,22 +269,25 @@ def batches(stream):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cluster", required=True)
+    parser.add_argument(
+        "--cilium-monitor-node",
+        help="read Cilium monitor trace/drop lines from this node",
+    )
     parser.add_argument("--otlp-logs")
     parser.add_argument("--vm-import")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", args.cluster):
         parser.error("invalid cluster")
     failed = 0
-    for batch in batches(sys.stdin):
+    for batch in batches(sys.stdin, args):
         events = []
-        for line in batch:
-            try:
-                item = event(json.loads(line), args.cluster)
-                print(json.dumps(item), flush=True)
-                events.append(item)
-            except (KeyError, TypeError, ValueError, AttributeError):
+        for item in batch:
+            if item is False:
                 print("invalid observation", file=sys.stderr)
                 failed += 1
+                continue
+            print(json.dumps(item), flush=True)
+            events.append(item)
         if not events:
             continue
         logs, metrics = payloads(events)
