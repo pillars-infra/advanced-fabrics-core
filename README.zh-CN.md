@@ -23,8 +23,8 @@ AdvFab 是面向 Kubernetes 的、观测优先且与提供方无关的网络证�
 
 ```sh
 helm upgrade --install advanced-fabric \
-  oci://ghcr.io/advanced-fabrics/charts/advanced-fabric \
-  --version 1.0.0-rc.18 \
+  oci://ghcr.io/pillars-infra/charts/advanced-fabric \
+  --version 1.0.0-rc.19 \
   --namespace advanced-fabric --create-namespace
 ```
 
@@ -58,8 +58,8 @@ advancedFabric:
 
 ```sh
 helm upgrade --install advanced-fabric \
-  oci://ghcr.io/advanced-fabrics/charts/advanced-fabric \
-  --version 1.0.0-rc.18 \
+  oci://ghcr.io/pillars-infra/charts/advanced-fabric \
+  --version 1.0.0-rc.19 \
   --namespace advanced-fabric --create-namespace \
   --values my-values.yaml
 
