@@ -150,3 +150,18 @@ or route mutation is introduced.
 helm lint charts/advanced-fabric
 helm template test charts/advanced-fabric >/dev/null
 ```
+
+### Continuous node notifications
+
+Enable advancedFabric.enabled and advancedFabric.liveEvents.enabled only on
+installations whose nodes provide the Cilium monitor socket at
+/run/cilium/monitor1_2.sock. Supply liveEvents.cluster and one or both full
+HTTPS URLs (or token-free in-cluster HTTP Service URLs) in liveEvents.otlpLogs and liveEvents.vmImport. Use liveEvents.tokenSecret
+for an existing Secret with OTLP_TOKEN and/or VM_TOKEN keys. The node's DNS
+must resolve the selected destinations.
+
+A monitor sidecar reads trace/drop notifications. An in-memory FIFO carries
+them to the metadata exporter. Only statistics and normalized observations go
+to the configured receivers. Restart the node Pod if the host replaces the
+monitor socket inode. Consult docs/live-events.md for aggregation, CPU loss
+notices and counter reset behavior.

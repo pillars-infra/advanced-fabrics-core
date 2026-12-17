@@ -24,8 +24,8 @@ Public defaults are disabled and contain no private inventory or credentials.
 
 ```sh
 helm upgrade --install advanced-fabric \
-  oci://ghcr.io/advanced-fabrics/charts/advanced-fabric \
-  --version 1.0.0-rc.18 \
+  oci://ghcr.io/pillars-infra/charts/advanced-fabric \
+  --version 1.0.0-rc.19 \
   --namespace advanced-fabric --create-namespace
 ```
 
@@ -68,8 +68,8 @@ visibility is incomplete. Neither counter establishes network-path health.
 
 ```sh
 helm upgrade --install advanced-fabric \
-  oci://ghcr.io/advanced-fabrics/charts/advanced-fabric \
-  --version 1.0.0-rc.18 \
+  oci://ghcr.io/pillars-infra/charts/advanced-fabric \
+  --version 1.0.0-rc.19 \
   --namespace advanced-fabric --create-namespace \
   --values my-values.yaml
 

@@ -272,6 +272,16 @@
             }
           }
         },
+        "liveEvents": {
+          "type":"object", "additionalProperties":false,
+          "properties":{
+            "enabled":{"type":"boolean"},
+            "cluster":{"type":"string","pattern":"^[a-zA-Z0-9._-]{0,128}$"},
+            "otlpLogs":{"type":"string","pattern":"^(https://[^@ ]+|http://[a-z0-9-]+[.][a-z0-9-]+[.]svc([.]cluster[.]local)?(:[0-9]+)?/[^@ ]+)?$"},
+            "vmImport":{"type":"string","pattern":"^(https://[^@ ]+|http://[a-z0-9-]+[.][a-z0-9-]+[.]svc([.]cluster[.]local)?(:[0-9]+)?/[^@ ]+)?$"},
+            "tokenSecret":{"type":"string"}
+          }
+        },
         "nodeMeasurement": {"type": "object", "properties": {"enabled": {"type": "boolean"}}},
         "networkQuality": {
           "type": "object",

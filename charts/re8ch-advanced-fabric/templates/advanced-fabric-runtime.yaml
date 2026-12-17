@@ -3,6 +3,10 @@
 {{- fail "tlsTargets and amongTlsTargets together must not exceed four targets" }}
 {{- end }}
 {{- $root := . }}
+{{- $live := .Values.advancedFabric.liveEvents }}
+{{- if and $live.enabled (or (not $live.cluster) (not (or $live.otlpLogs $live.vmImport))) }}
+{{- fail "liveEvents requires a cluster and at least one destination" }}
+{{- end }}
 {{- $targetNames := dict }}
 {{- range concat .Values.advancedFabric.networkQuality.tlsTargets .Values.advancedFabric.networkQuality.amongTlsTargets }}
 {{- if hasKey $targetNames .name }}
@@ -111,6 +115,10 @@ apiVersion: v1
 kind: ConfigMap
 metadata: {name: advanced-fabric-runtime, namespace: {{ .Values.advancedFabric.runtimeNamespace }}}
 data:
+{{- if $live.enabled }}
+  live_events.py: |
+{{ .Files.Get "files/live_events.py" | indent 4 }}
+{{- end }}
   controller.py: |
 {{ .Files.Get "files/controller.py" | indent 4 }}
   leader_lease.py: |
@@ -227,14 +235,56 @@ spec:
     metadata:
       annotations:
         checksum/runtime: {{ printf "%s\n%s\n%s\n%s\n%s\n%s\n%s" (.Files.Get "files/controller.py") (.Files.Get "files/observation-api.py") (.Files.Get "files/host-agent.sh") (.Files.Get "files/status-publisher.py") (.Files.Get "files/conformance-probe.py") (.Files.Get "files/node-measurement.py") (.Files.Get "files/service-traffic-window.sh") | sha256sum | quote }}
+{{- if $live.enabled }}
+        checksum/live-events: {{ .Files.Get "files/live_events.py" | sha256sum | quote }}
+{{- end }}
       labels: {app.kubernetes.io/name: advanced-fabric-agent}
     spec:
       serviceAccountName: advanced-fabric
       hostPID: true
       hostNetwork: true
+{{- if $live.enabled }}
+      dnsPolicy: ClusterFirstWithHostNet
+{{- end }}
       priorityClassName: system-node-critical
       tolerations: [{operator: Exists}]
       containers:
+{{- if $live.enabled }}
+        - name: monitor-source
+          image: quay.io/cilium/cilium-ci:latest@sha256:19ff540fa2927047d4935d5c1b173818225cc288c20a55d0bdb8748ea8adbb26
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              test -p /events/stream || mkfifo /events/stream
+              exec cilium-dbg monitor --monitor-socket /monitor.sock --type trace --type drop --json > /events/stream
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+          volumeMounts:
+            - {name: monitor-socket, mountPath: /monitor.sock, readOnly: true}
+            - {name: monitor-events, mountPath: /events}
+        - name: live-events
+          image: python:3.13-alpine@sha256:540c7d91f98ff6880174c40e99067bf5941eb54d818a7a5e094d188b196a934d
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              until test -p /events/stream; do sleep 1; done
+              exec python3 /runtime/live_events.py --cluster "$CLUSTER" --cilium-monitor-node "$NODE_NAME" --otlp-logs "$LOGS" --vm-import "$METRICS" < /events/stream > /dev/null
+          env:
+            - {name: CLUSTER, value: {{ $live.cluster | quote }}}
+            - {name: NODE_NAME, valueFrom: {fieldRef: {fieldPath: spec.nodeName}}}
+            - {name: LOGS, value: {{ $live.otlpLogs | quote }}}
+            - {name: METRICS, value: {{ $live.vmImport | quote }}}
+{{- if $live.tokenSecret }}
+{{- range $key := list "OTLP_TOKEN" "VM_TOKEN" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: {{ $live.tokenSecret | quote }}, key: {{ $key }}, optional: true}
+{{- end }}
+{{- end }}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+          volumeMounts:
+            - {name: monitor-events, mountPath: /events, readOnly: true}
+            - {name: runtime, mountPath: /runtime, readOnly: true}
+{{- end }}
 {{- if .Values.advancedFabric.serviceTrafficWindow.enabled }}
         - name: service-traffic-window
           image: quay.io/cilium/cilium-ci:latest@sha256:19ff540fa2927047d4935d5c1b173818225cc288c20a55d0bdb8748ea8adbb26
@@ -345,6 +395,10 @@ spec:
         - {name: desired, configMap: {name: advanced-fabric-desired, optional: true}}
         - {name: host, hostPath: {path: /, type: Directory}}
         - {name: status, emptyDir: {}}
+{{- if $live.enabled }}
+        - {name: monitor-events, emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        - {name: monitor-socket, hostPath: {path: /run/cilium/monitor1_2.sock, type: Socket}}
+{{- end }}
 {{- if .Values.advancedFabric.networkQuality.enabled }}
         - {name: network-quality-metrics, hostPath: {path: /var/lib/advanced-fabric/textfile, type: DirectoryOrCreate}}
 {{- if .Values.advancedFabric.networkQuality.doh.enabled }}
