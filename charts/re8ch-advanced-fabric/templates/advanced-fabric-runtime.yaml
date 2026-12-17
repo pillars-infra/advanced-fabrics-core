@@ -243,6 +243,9 @@ spec:
       serviceAccountName: advanced-fabric
       hostPID: true
       hostNetwork: true
+{{- if $live.enabled }}
+      dnsPolicy: ClusterFirstWithHostNet
+{{- end }}
       priorityClassName: system-node-critical
       tolerations: [{operator: Exists}]
       containers:

@@ -215,15 +215,29 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def post(url, body, mime, token_env):
     parsed = urllib.parse.urlsplit(url)
+    local_service = re.fullmatch(
+        r"[a-z0-9-]+[.][a-z0-9-]+[.]svc(?:[.]cluster[.]local)?", parsed.hostname or ""
+    )
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("credentials must use secret references")
     if parsed.scheme != "https" and not (
-        parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost", "::1")
+        parsed.scheme == "http"
+        and (
+            parsed.hostname in ("127.0.0.1", "localhost", "::1")
+            or (local_service and not os.getenv(token_env))
+        )
     ):
-        raise ValueError("use HTTPS or a loopback collector")
+        raise ValueError("use HTTPS, loopback or a token-free cluster Service")
     headers = {"Content-Type": mime}
     if os.getenv(token_env):
         headers["Authorization"] = "Bearer " + os.environ[token_env]
     request = urllib.request.Request(url, data=body, headers=headers)
-    with urllib.request.build_opener(NoRedirect).open(request, timeout=5) as response:
+    with urllib.request.build_opener(
+        NoRedirect,
+        urllib.request.ProxyHandler({})
+        if local_service
+        else urllib.request.ProxyHandler(),
+    ).open(request, timeout=5) as response:
         if mime == "application/json":
             response_body = json.loads(response.read() or b"{}")
             if int(

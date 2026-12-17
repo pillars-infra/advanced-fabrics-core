@@ -156,7 +156,7 @@ helm template test charts/advanced-fabric >/dev/null
 Enable advancedFabric.enabled and advancedFabric.liveEvents.enabled only on
 installations whose nodes provide the Cilium monitor socket at
 /run/cilium/monitor1_2.sock. Supply liveEvents.cluster and one or both full
-HTTPS URLs in liveEvents.otlpLogs and liveEvents.vmImport. Use liveEvents.tokenSecret
+HTTPS URLs (or token-free in-cluster HTTP Service URLs) in liveEvents.otlpLogs and liveEvents.vmImport. Use liveEvents.tokenSecret
 for an existing Secret with OTLP_TOKEN and/or VM_TOKEN keys. The node's DNS
 must resolve the selected destinations.
 

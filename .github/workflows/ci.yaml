@@ -26,7 +26,7 @@ jobs:
             --set advancedFabric.enabled=true \
             --set advancedFabric.liveEvents.enabled=true \
             --set advancedFabric.liveEvents.cluster=ci \
-            --set advancedFabric.liveEvents.otlpLogs=https://collector.invalid/v1/logs \
+            --set advancedFabric.liveEvents.otlpLogs=http://collector.observability.svc:4318/v1/logs \
             --set advancedFabric.liveEvents.vmImport=https://metrics.invalid/api/v1/import/prometheus \
             --set advancedFabric.liveEvents.tokenSecret=collector-auth > "$RUNNER_TEMP/live.yaml"
           grep -q 'name: monitor-source' "$RUNNER_TEMP/live.yaml"
