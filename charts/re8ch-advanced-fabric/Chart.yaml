@@ -2,8 +2,8 @@ apiVersion: v2
 name: advanced-fabric
 description: Public, observe-first Cilium and FRR fabric control and network evidence API
 type: application
-version: 1.0.0-rc.18
-appVersion: "1.0.0-rc.18"
+version: 1.0.0-rc.19
+appVersion: "1.0.0-rc.19"
 kubeVersion: ">=1.30.0-0"
 home: https://advfab.org
 sources:
@@ -21,6 +21,8 @@ annotations:
   artifacthub.io/operatorCapabilities: deep insights
   artifacthub.io/containsSecurityUpdates: "false"
   artifacthub.io/changes: |
+    - kind: added
+      description: Export bounded Cilium and Hubble aggregates from loopback through existing node measurements.
     - kind: fixed
       description: Make host and pod collector resources configurable with CPU burst capacity for TLS and concurrent sample windows.
     - kind: fixed

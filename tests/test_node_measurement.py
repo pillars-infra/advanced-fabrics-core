@@ -1,5 +1,10 @@
 import ast
 import datetime
+import http.client
+import math
+import time
+import unittest
+from unittest.mock import patch
 import re
 from pathlib import Path
 
@@ -320,3 +325,64 @@ def test_natural_episode_completes_after_stable_recovered_samples():
     assert fourth["latestEpisode"]["state"] == "Complete"
     assert records["t_conv"]["state"] == "observed"
     assert records["t_recover"]["value"] == 30
+
+
+class TestLoopbackDatapath(unittest.TestCase):
+    def setUp(self):
+        tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+        functions = {"local_datapath_totals", "datapath_metrics", "prometheus_escape"}
+        selected = [
+            node for node in tree.body if
+            (isinstance(node, ast.FunctionDef) and node.name in functions)
+            or (isinstance(node, ast.Assign) and node.targets[0].id == "DATAPATH_SOURCES")
+        ]
+        ns = dict(http=http, math=math, time=time, re=re, NODE="synthetic")
+        exec(compile(ast.Module(body=selected, type_ignores=[]), str(SOURCE), "exec"), ns)
+        self.metrics = ns["datapath_metrics"]
+        self.totals = ns["local_datapath_totals"]
+
+    @patch("http.client.HTTPConnection")
+    def test_only_aggregate_known_families_from_their_own_loopback_port(self, connect):
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        response.read.side_effect = [
+            b'cilium_drop_count_total{direction="INGRESS"} 10\n'
+            b'cilium_drop_count_total{direction="EGRESS"} 6\n'
+            b'hubble_drop_total 50\nother_metric 11\n',
+            b'hubble_drop_total{reason="private"} 0\nhubble_flows_processed_total 20\n',
+        ]
+        text = "\n".join(self.metrics())
+        self.assertEqual([c.args for c in connect.call_args_list],
+                         [("127.0.0.1", 9962), ("127.0.0.1", 9965)])
+        connect.return_value.request.assert_called_with("GET", "/metrics")
+        self.assertIn('advanced_fabric_cilium_drop_count_total{node="synthetic",source="cilium"} 16.0', text)
+        self.assertIn('advanced_fabric_hubble_drop_total{node="synthetic",source="hubble"} 0.0', text)
+        self.assertNotIn("private", text)
+        self.assertNotIn("INGRESS", text)
+        self.assertNotIn("other_metric", text)
+
+    @patch("http.client.HTTPConnection")
+    def test_unavailable_never_revives_previous_counter_or_fabricates_zero(self, connect):
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b"hubble_drop_total 28"
+        self.assertEqual(self.totals("hubble"), {"hubble_drop_total": 28})
+        response.read.side_effect = TimeoutError()
+        lines = self.metrics()
+        self.assertEqual(len([s for s in lines if s.endswith("} 0")]), 2)
+        self.assertFalse(any("drop_total" in s or "timestamp_seconds{" in s for s in lines))
+        self.assertEqual(connect.return_value.close.call_count, 3)
+
+    @patch("http.client.HTTPConnection")
+    def test_redirects_oversize_invalid_and_unrelated_payloads_rejected(self, connect):
+        response = connect.return_value.getresponse.return_value
+        response.status = 302
+        self.assertFalse(self.totals("cilium"))
+        response.read.assert_not_called()
+        response.status = 200
+        for payload in [b"cilium_drop_count_total 1\n" + b"x" * 4194304, b"\xff",
+                        b"other_counter 2", b"cilium_drop_count_total -2",
+                        b"cilium_drop_count_total NaN", b"cilium_drop_count_total 3\ncilium_drop_count_total ?"]:
+            response.read.return_value = payload
+            self.assertFalse(self.totals("cilium"))
+        response.read.assert_called_with(4194305)
