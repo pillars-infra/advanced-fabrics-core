@@ -17,7 +17,7 @@ Advanced Fabrics (AdvFab) is an observe-first, provider-neutral network evidence
 ```sh
 helm upgrade --install advanced-fabric \
   oci://ghcr.io/advanced-fabrics/charts/advanced-fabric \
-  --version 1.0.0-rc.18 \
+  --version 1.0.0-rc.19 \
   --namespace advanced-fabric --create-namespace
 ```
 
