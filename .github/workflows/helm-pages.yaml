@@ -78,7 +78,7 @@ jobs:
           python3 operations/artifacthub/build_http_channel.py --product advfab --chart advanced-fabric --mode "$MODE" \
             --plan operations/artifacthub/mirror-plan.json --expected-plan-digest "$EXPECTED_PLAN_DIGEST" \
             --pages _helm-pages --receipt "$RUNNER_TEMP/helm-pages-receipt.json" "${flags[@]}"
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with: {path: _helm-pages}
       - name: Preserve public archive readback receipt
