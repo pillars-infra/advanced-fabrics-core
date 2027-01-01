@@ -4,6 +4,8 @@ on:
     paths: ["api/**", "api-service/**", "delivery/**", "charts/**", ".github/workflows/infra-api-delivery.yaml"]
   push:
     tags: ["api-v*"]
+  # cut-release.yml starts this on the tag that it creates.
+  workflow_dispatch:
 permissions: read-all
 concurrency:
   group: infra-api-${{ github.ref }}
@@ -23,6 +25,13 @@ jobs:
         run: |
           python -m pip install --require-hashes -r delivery/qa/requirements.lock
           python delivery/qa/chart_contract.py
+      - name: Component files of this commit
+        uses: pillars-infra/.github/component-bundle@e81144b1be00c35cae5416b7fd47619f5b590c9c
+        with:
+          declaration: delivery/components.json
+          output: ${{ runner.temp }}/components
+          images: |
+            api=example.invalid/api@sha256:0000000000000000000000000000000000000000000000000000000000000000
   publish:
     if: startsWith(github.ref, 'refs/tags/api-v')
     needs: validate
@@ -60,14 +69,21 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}-api
           subject-digest: ${{ steps.api.outputs.digest }}
           push-to-registry: true
+      # Installers download these from the release; they list nothing of this product themselves.
+      - name: Component files with the images just built
+        uses: pillars-infra/.github/component-bundle@e81144b1be00c35cae5416b7fd47619f5b590c9c
+        with:
+          declaration: delivery/components.json
+          output: dist
+          images: |
+            api=ghcr.io/${{ github.repository }}-api@${{ steps.api.outputs.digest }}
       - name: Package API chart and native Linux tools
         env:
           API_DIGEST: ${{ steps.api.outputs.digest }}
           RUNTIME_DIGEST: ""
         run: |
-          mkdir dist
           helm package charts/fabric-api --destination dist
-          helm package charts/re8ch-advanced-fabric --version 1.0.0-rc.18.infra.1 --app-version "$GITHUB_REF_NAME" --destination dist
+          helm package charts/re8ch-advanced-fabric --version "$(helm show chart charts/re8ch-advanced-fabric | awk '/^version:/ {print $2}')-$GITHUB_REF_NAME" --app-version "$GITHUB_REF_NAME" --destination dist
           cp api/openapi.json dist/openapi.json
           cp LICENSE dist/LICENSE
           cp api/docs/SCALAR-LICENSE dist/SCALAR-LICENSE
