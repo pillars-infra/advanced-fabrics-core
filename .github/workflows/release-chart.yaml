@@ -3,6 +3,8 @@ name: Publish Helm OCI chart
 on:
   push:
     tags: ["v*"]
+  # cut-release.yml starts this on the tag that it creates.
+  workflow_dispatch:
 
 permissions:
   id-token: write

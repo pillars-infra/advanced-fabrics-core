@@ -15,3 +15,11 @@ Authentication scope: PublicEdge has reader/operator product roles. Among and Fa
 Release assets include per-platform compressed Docker image archives and attested hashes for anonymous download. This provides a distribution route independent of GHCR account/visibility settings and allows customers to import or mirror into their own artifact store. Publishing a new GHCR package does not by itself establish anonymous pullability; that is checked independently and must not be claimed from a successful push. The installer currently requires reachable image references or preloaded images; automatic archive import/mirroring is a separate bootstrap capability.
 
 Identity/artifact ownership: serviceAccount.create=false with serviceAccount.name selects a customer-owned identity without adopting or deleting that ServiceAccount. The chart adds only its declared role bindings and does not remove other grants an external identity may already have. imagePullSecrets references existing customer registry credentials and never creates or reads their material. Actual authenticated private-registry pulling is separate from validating these references.
+
+## Component files and releases
+
+Each release carries one `<component>.bundle.json` per component, ready for an installer to apply: `fabric-runtime` and `fabric-api` (`delivery/components.json`). They are rendered from the charts in this repository with the images of the same release and listed in `delivery-manifest.json`. An installer refers to the release and its digest; it keeps no copy and needs to know nothing else about this product.
+
+The component names, the setting names in `answers` and the file format are an interface. To change one, first release a version that accepts both forms, then let installers move, then drop the old form in a later release.
+
+To release, raise the version in `Chart.yaml`, merge, and run the "Cut a release" workflow from `main` with the new tag. It checks that every check of that commit has passed, creates the tag and starts the release. Nobody needs to push a tag.

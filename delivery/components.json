@@ -1,0 +1,30 @@
+{
+  "namespace": "pillars-system",
+  "answers": {"pillars-system": "installation.namespace"},
+  "components": {
+    "fabric-runtime": {
+      "chart": "charts/re8ch-advanced-fabric",
+      "values": {
+        "fabric": {"enabled": false},
+        "advancedFabric": {
+          "enabled": true, "instanceName": "pillars-fabric", "runtimeNamespace": "pillars-system",
+          "mode": "observe-only", "applyEnabled": false, "nodes": [],
+          "virtualIngress": {"enabled": false}, "dns": {"enabled": false}, "networkQuality": {"enabled": false},
+          "nodeMeasurement": {"enabled": false}, "serviceTrafficWindow": {"enabled": false}
+        }
+      },
+      "clusterKinds": ["AdvancedFabric", "NetworkPathAssessment", "NetworkIntervention", "NetworkObservationEpisode",
+                       "NetworkTradeoffEstimate", "TradeoffTriangle"],
+      "initOnce": ["AdvancedFabric"],
+      "bind": [{"to": "AdvancedFabric", "jsonPointer": "/spec/nodes", "input": "cluster.nodes"}]
+    },
+    "fabric-api": {
+      "chart": "charts/fabric-api",
+      "image": "api",
+      "values": {
+        "auth": {"existingSecret": "fabric-api-auth"}, "tls": {"existingSecret": "fabric-api-tls"},
+        "target": {"instance": "pillars-fabric", "observationService": "advanced-fabric-observation-api"}
+      }
+    }
+  }
+}
