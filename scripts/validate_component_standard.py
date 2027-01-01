@@ -48,6 +48,15 @@ def validate(requested_version: str | None = None) -> dict[str, object]:
         referenced_paths.append(artifact["source"])
         if "{version}" not in artifact["reference"]:
             fail(f"{artifact['id']}: release reference must contain {{version}}")
+    # The metadata marker must live beside the declared immutable chart versions.
+    chart_ref = next(artifact["reference"] for artifact in declaration["release"]["artifacts"]
+                     if artifact["id"] == "helm-chart")
+    expected_metadata = chart_ref.removeprefix("oci://").removesuffix(":{version}") + ":artifacthub.io"
+    metadata_workflow = (ROOT / ".github/workflows/publish-artifacthub-metadata.yaml").read_text()
+    metadata_targets = re.findall(r"^\s*oras push\s+(\S+)", metadata_workflow, re.MULTILINE)
+    if metadata_targets != [expected_metadata]:
+        fail("Artifact Hub metadata target differs from declared chart repository")
+
     missing = sorted(path for path in set(referenced_paths) if not (ROOT / path).is_file())
     if missing:
         fail(f"declared repository paths do not exist: {missing}")
