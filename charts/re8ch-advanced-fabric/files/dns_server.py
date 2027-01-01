@@ -3,7 +3,6 @@
 
 import base64
 import http.server
-import ipaddress
 import json
 import os
 import signal

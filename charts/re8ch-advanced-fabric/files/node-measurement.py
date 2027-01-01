@@ -351,7 +351,7 @@ def build_snapshot(status, probes, now=None, state=None, service_traffic=None):
     now_text = datetime.datetime.fromtimestamp(now, datetime.timezone.utc).isoformat().replace("+00:00", "Z")
     observed_at = max([status.get("observedAt", "")] + [p.get("observedAt", "") for p in probes if p])
     routes, rib = status.get("routes", []), status.get("bgpRib", [])
-    links, peers = status.get("links", []), status.get("peerRoutes", [])
+    peers = status.get("peerRoutes", [])
     dynamics = status.get("routeDynamics", {})
     paths = [path for probe in probes for path in probe.get("paths", [])]
     histories = [probe.get("history", {}) for probe in probes if probe.get("history")]
