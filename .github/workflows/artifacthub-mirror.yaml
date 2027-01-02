@@ -20,7 +20,7 @@ jobs:
   boundaries:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with: {persist-credentials: false}
       - run: python3 -m unittest discover -s operations/artifacthub -p 'test_*.py' -v
   mirror:
@@ -39,7 +39,7 @@ jobs:
       MODE: ${{ inputs.mode }}
       EXPECTED_PLAN_DIGEST: ${{ inputs.expected_plan_digest }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with: {persist-credentials: false}
       - name: Install pinned ORAS
         run: |
